@@ -100,8 +100,11 @@ The labels that these files name in English, as the interface shows them in Trad
 | Paste Text | 貼上文字 |
 | Choose File | 選擇檔案 |
 | Passphrase (optional) | 密碼短語（選填） |
+| Type | 類型 |
 | Ed25519 | Ed25519 |
 | RSA 4096 | RSA 4096 |
+| ML-DSA-44 + Ed25519 | ML-DSA-44 + Ed25519 |
+| ML-DSA-87 + P-384 | ML-DSA-87 + P-384 |
 | Comment | 註解 |
 | Confirm Passphrase | 確認密碼短語 |
 | Rename Key | 重新命名金鑰 |
@@ -239,7 +242,7 @@ The labels that these files name in English, as the interface shows them in Trad
 | Unsupported private key format. Use OpenSSH, PEM or PuTTY (.ppk). | 不支援的私鑰格式。請使用 OpenSSH、PEM 或 PuTTY (.ppk) 格式。 |
 | This key is protected by a passphrase. Enter it to continue. | 這個私鑰受密碼短語保護，請輸入密碼短語。 |
 | Incorrect passphrase for this key. | 私鑰密碼短語不正確。 |
-| Unsupported key algorithm. Ed25519, ECDSA and RSA are supported. | 不支援這種金鑰演算法。支援 Ed25519、ECDSA 和 RSA。 |
+| Unsupported key algorithm. Use Ed25519, ECDSA, RSA, ssh-mldsa44-ed25519 or ssh-mldsa87-p384. | 不支援這種金鑰演算法。請使用 Ed25519、ECDSA、RSA、ssh-mldsa44-ed25519 或 ssh-mldsa87-p384。 |
 | The private key is invalid or damaged. | 私鑰內容無效或已損壞。 |
 | This private key can’t be read. | 無法讀取這個私鑰。 |
 | Ask Each Time | 每次詢問 |

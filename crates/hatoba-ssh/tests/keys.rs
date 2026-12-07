@@ -335,7 +335,7 @@ fn every_format_parses_with_correct_metadata() {
         let pass = c.encrypted_input.then_some(PASS);
         let key = parse_private_key(&text, pass).unwrap_or_else(|e| panic!("{}: {e}", c.file));
         assert_eq!(key.algorithm, c.algorithm, "{}: algorithm", c.file);
-        assert_eq!(key.bits, c.bits, "{}: bits", c.file);
+        assert_eq!(key.bits, Some(c.bits), "{}: bits", c.file);
         assert_eq!(key.encrypted, c.encrypted_output, "{}: encrypted", c.file);
         assert_eq!(
             key.fingerprint,
@@ -351,6 +351,8 @@ fn every_format_parses_with_correct_metadata() {
                 KeyAlgorithm::Ed25519 => "ssh-ed25519 ",
                 KeyAlgorithm::Rsa => "ssh-rsa ",
                 KeyAlgorithm::Ecdsa => "ecdsa-sha2-nistp",
+                KeyAlgorithm::MlDsa44Ed25519 => "ssh-mldsa44-ed25519 ",
+                KeyAlgorithm::MlDsa87P384 => "ssh-mldsa87-p384 ",
             }),
             "{}: public line {}",
             c.file,
@@ -541,7 +543,7 @@ fn fingerprint_accepts_line_and_blob() {
 fn generated_ed25519_round_trips() {
     let key = generate_key(GenerateKind::Ed25519, "me@laptop", None).unwrap();
     assert_eq!(key.algorithm, KeyAlgorithm::Ed25519);
-    assert_eq!(key.bits, 256);
+    assert_eq!(key.bits, Some(256));
     assert!(!key.encrypted);
     assert_eq!(key.comment, "me@laptop");
     assert!(key.public_openssh.starts_with("ssh-ed25519 "));
@@ -578,7 +580,7 @@ fn generated_key_with_passphrase_is_encrypted() {
 fn generated_rsa_4096() {
     let key = generate_key(GenerateKind::Rsa4096, "rsa-test", None).unwrap();
     assert_eq!(key.algorithm, KeyAlgorithm::Rsa);
-    assert_eq!(key.bits, 4096);
+    assert_eq!(key.bits, Some(4096));
     assert!(key.public_openssh.starts_with("ssh-rsa "));
     let parsed = parse_private_key(&key.openssh_private, None).unwrap();
     assert_eq!(parsed.fingerprint, key.fingerprint);

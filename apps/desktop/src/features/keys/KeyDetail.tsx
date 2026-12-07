@@ -63,10 +63,13 @@ export function KeyDetail({
               {keyView.name}
             </div>
             <div className={s.panelMeta}>
-              {t(keyView.has_passphrase ? "keys.meta.protected" : "keys.meta.plain", {
-                algo: keyAlgoName(keyView.algorithm),
-                bits: keyView.bits,
-              })}
+              {[
+                keyAlgoName(keyView.algorithm),
+                keyView.bits === null ? null : t("keys.meta.bits", { bits: keyView.bits }),
+                t(keyView.has_passphrase ? "keys.meta.protected" : "keys.meta.plain"),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </div>
           </div>
         </div>

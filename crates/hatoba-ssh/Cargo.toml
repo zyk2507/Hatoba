@@ -21,8 +21,22 @@ base64.workspace = true
 sha2.workspace = true
 bytes.workspace = true
 futures.workspace = true
-# `ring` instead of the default `aws-lc-rs` backend: no NASM/CMake needed for Windows builds.
-russh = { version = "0.65.0", default-features = false, features = ["ring", "flate2", "rsa"] }
+# `ring` keeps the Windows build free of the `aws-lc-rs` NASM/CMake dependency.
+russh = { version = "0.66.0", default-features = false, features = [
+    "cipher-aes-cbc",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "flate2",
+    "hash-sha1",
+    "kex-dh",
+    "kex-ecdh",
+    "kex-mlkem",
+    "key-ecdsa",
+    "key-encryption",
+    "key-mldsa",
+    "key-rsa",
+    "ring",
+] }
 russh-sftp = "3"
 # Legacy encrypted PEM (Proc-Type: 4,ENCRYPTED) decryption; versions match russh's own.
 aes = "0.9"
@@ -32,6 +46,7 @@ md5 = "0.8"
 [dev-dependencies]
 tempfile = "3"
 serde_json.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 [lints]
 workspace = true

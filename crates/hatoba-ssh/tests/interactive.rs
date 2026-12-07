@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use common::*;
 use hatoba_ssh::{
-    AuthMethod, ConnectConfig, KeyboardInteractive, Prompt, PromptRequest, SshErrorKind, connect,
+    AuthMethod, ConnectConfig, GenerateKind, KeyAlgorithm, KeyboardInteractive, Prompt,
+    PromptRequest, SshErrorKind, connect, fingerprint_sha256, generate_key, parse_private_key,
 };
 use russh::keys::{Algorithm, PrivateKey, PublicKey};
 use russh::server::{Auth, Config, Handler, Response, VerifiedPublicKey};
@@ -25,6 +26,7 @@ enum Script {
     TwoPromptsAtOnce(&'static str, &'static str),
     InfoThenPassword(&'static str),
     Endless,
+    PublicKey(PublicKey),
     PublicKeyThenOtp(PublicKey, &'static str),
 }
 
@@ -50,15 +52,25 @@ impl Handler for MockHandler {
         _user: &str,
         key: VerifiedPublicKey<'_>,
     ) -> Result<Auth, Self::Error> {
-        if let Script::PublicKeyThenOtp(expected, _) = &self.script
-            && expected.key_data() == key.public_key.key_data()
-        {
-            return Ok(Auth::Reject {
-                proceed_with_methods: Some(MethodSet::from(&[MethodKind::KeyboardInteractive][..])),
-                partial_success: true,
-            });
-        }
-        Ok(Auth::reject())
+        Ok(match &self.script {
+            Script::PublicKey(expected)
+                if expected.key_data() == key.public_key.key_data()
+                    && expected.algorithm() == *key.algorithm =>
+            {
+                Auth::Accept
+            }
+            Script::PublicKeyThenOtp(expected, _)
+                if expected.key_data() == key.public_key.key_data() =>
+            {
+                Auth::Reject {
+                    proceed_with_methods: Some(MethodSet::from(
+                        &[MethodKind::KeyboardInteractive][..],
+                    )),
+                    partial_success: true,
+                }
+            }
+            _ => Auth::reject(),
+        })
     }
 
     async fn auth_keyboard_interactive<'a>(
@@ -167,7 +179,11 @@ async fn start_mock(script: Script) -> Mock {
     let key = PrivateKey::random(&mut russh::keys::key::safe_rng(), Algorithm::Ed25519).unwrap();
     let config = Arc::new(Config {
         keys: vec![key],
-        methods: MethodSet::from(&[MethodKind::KeyboardInteractive, MethodKind::PublicKey][..]),
+        methods: if matches!(script, Script::PublicKey(_)) {
+            MethodSet::from(&[MethodKind::PublicKey][..])
+        } else {
+            MethodSet::from(&[MethodKind::KeyboardInteractive, MethodKind::PublicKey][..])
+        },
         auth_rejection_time: Duration::from_millis(20),
         auth_rejection_time_initial: Some(Duration::ZERO),
         server_id: SshId::Standard(Cow::Borrowed(SERVER_ID)),
@@ -428,6 +444,54 @@ async fn endless_rounds_are_cut_off() {
     .unwrap_err();
     assert_eq!(err.kind, SshErrorKind::AuthFailed, "{err}");
     assert!(err.message.contains("too many"), "{err}");
+}
+
+#[tokio::test]
+async fn generated_ml_dsa_keys_round_trip_and_authenticate_with_publickey() {
+    for (kind, expected, ssh_name, passphrase) in [
+        (
+            GenerateKind::MlDsa44Ed25519,
+            KeyAlgorithm::MlDsa44Ed25519,
+            "ssh-mldsa44-ed25519",
+            None,
+        ),
+        (
+            GenerateKind::MlDsa87P384,
+            KeyAlgorithm::MlDsa87P384,
+            "ssh-mldsa87-p384",
+            Some(PASS),
+        ),
+    ] {
+        let generated = generate_key(kind, "hybrid login test", passphrase).unwrap();
+        let parsed = parse_private_key(&generated.openssh_private, passphrase).unwrap();
+        for key in [&generated, &parsed] {
+            assert_eq!(key.algorithm, expected);
+            assert_eq!(key.bits, None);
+            assert_eq!(key.encrypted, passphrase.is_some());
+            assert_eq!(key.comment, "hybrid login test");
+        }
+        assert_eq!(parsed.public_openssh, generated.public_openssh);
+        assert_eq!(parsed.fingerprint, generated.fingerprint);
+        assert_eq!(
+            generated.public_openssh.split_whitespace().next(),
+            Some(ssh_name)
+        );
+        assert_eq!(
+            generated.fingerprint,
+            fingerprint_sha256(&generated.public_openssh)
+        );
+
+        let public = PublicKey::from_openssh(&generated.public_openssh).unwrap();
+        let mock = start_mock(Script::PublicKey(public)).await;
+        let auth = AuthMethod::PrivateKey {
+            openssh: parsed.openssh_private,
+            passphrase: passphrase.map(|p| Zeroizing::new(p.to_owned())),
+        };
+        let session = connect(config(mock.port, auth, None), Verifier::accepting())
+            .await
+            .unwrap_or_else(|err| panic!("{ssh_name} login failed: {err}"));
+        session.disconnect().await;
+    }
 }
 
 #[tokio::test]

@@ -1012,7 +1012,13 @@ mod tests {
         );
         assert_eq!(keys[2], Algorithm::Rsa { hash: None });
         let defaults = russh::Preferred::default();
-        assert_eq!(&keys[3..], &defaults.key[..4]);
+        let non_rsa: Vec<_> = defaults
+            .key
+            .iter()
+            .filter(|algorithm| !matches!(algorithm, Algorithm::Rsa { .. }))
+            .cloned()
+            .collect();
+        assert_eq!(&keys[3..], non_rsa.as_slice());
         assert_eq!(keys.len(), defaults.key.len());
         assert_eq!(
             cfg.preferred.kex,

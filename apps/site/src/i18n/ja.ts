@@ -79,7 +79,7 @@ export const ja: Messages = {
       },
       {
         term: "鍵",
-        text: "パスワード、Ed25519・ECDSA・RSA 鍵、ssh-agent、キーボードインタラクティブ認証（2 要素認証）に対応。OpenSSH、PEM、PuTTY の鍵を読み込むことも、新しく生成することもできます。",
+        text: "パスワード、SSH 鍵、ssh-agent、キーボードインタラクティブ認証（2 要素認証）に対応。OpenSSH（ML-DSA ハイブリッド鍵を含む）、PEM、PuTTY の鍵をインポートしたり、新しく生成したりできます。",
       },
     ],
     alt: "各ホストの CPU、メモリ、ディスクの使用状況を表示したカード表示のホストページ",

@@ -1564,7 +1564,7 @@ export type ForwardsLostEvent = {
 	error: AppError,
 };
 
-export type GenerateAlgorithm = "ed25519" | "rsa";
+export type GenerateAlgorithm = "ed25519" | "rsa" | "ml_dsa44_ed25519" | "ml_dsa87_p384";
 
 export type GroupInput = {
 	id: string | null,
@@ -1740,7 +1740,7 @@ export type ImportSource = "ssh_config" | "xshell" | "finalshell" | "mobaxterm" 
 
 export type ItemType = "host" | "telnet_host" | "group" | "key" | "known_host" | "forward" | "snippet" | "proxy" | "ai_provider" | "search_provider" | "ai_conversation" | "ai_message" | "skill" | "skill_file" | "mcp_server" | "ai_memory" | "settings";
 
-export type KeyAlgorithm = "ed25519" | "ecdsa" | "rsa";
+export type KeyAlgorithm = "ed25519" | "ecdsa" | "rsa" | "ml_dsa44_ed25519" | "ml_dsa87_p384";
 
 export type KeyGenerateInput = {
 	name: string,
@@ -1764,7 +1764,8 @@ export type KeyView = {
 	id: string,
 	name: string,
 	algorithm: KeyAlgorithm,
-	bits: number,
+	/**  Key size in bits, when there is a single size to display. */
+	bits: number | null,
 	public_key: string,
 	fingerprint: string,
 	comment: string,

@@ -26,17 +26,23 @@ mirror_enum!(
     Ed25519,
     Ecdsa,
     Rsa,
+    MlDsa44Ed25519,
+    MlDsa87P384,
 );
 mirror_enum!(
     hatoba_ssh::KeyAlgorithm => KeyAlgorithm:
     Ed25519,
     Ecdsa,
     Rsa,
+    MlDsa44Ed25519,
+    MlDsa87P384,
 );
 mirror_enum!(
     GenerateAlgorithm => hatoba_ssh::GenerateKind:
     Ed25519,
     Rsa => Rsa4096,
+    MlDsa44Ed25519,
+    MlDsa87P384,
 );
 mirror_enum!(
     ThemeChoice <=> hatoba_core::model::ThemeMode:

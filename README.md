@@ -60,8 +60,9 @@ between your devices, and puts an AI assistant beside each terminal.
   download, and remote files edited in your own editor, uploaded on every save.
 - **Port forwarding**: local, remote, and SOCKS forwards that can start with
   the connection or run without a terminal.
-- **Authentication**: passwords, Ed25519, ECDSA, and RSA keys, ssh-agent, and
-  2FA, with OpenSSH, PEM, and PuTTY key import and key generation.
+- **Authentication** with passwords, SSH keys, ssh-agent, and 2FA. Generate
+  keys or import them from OpenSSH (including ML-DSA hybrid keys), PEM, or
+  PuTTY. [Keys and vault](https://hatoba.fog.moe/docs/keys-vault-and-lock/)
 - **Security**: host key verification, a master password with a recovery code,
   and auto-lock.
 - **Sync**: incremental sync between your devices, with conflicts you can

@@ -4,7 +4,7 @@ use std::fmt;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
-use russh::keys::ssh_key::private::{KeypairData, RsaKeypair};
+use russh::keys::ssh_key::private::RsaKeypair;
 use russh::keys::ssh_key::{Algorithm, EcdsaCurve, HashAlg, LineEnding, PrivateKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -13,11 +13,15 @@ use zeroize::Zeroizing;
 use crate::ppk;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum KeyAlgorithm {
     Ed25519,
     Ecdsa,
     Rsa,
+    /// ML-DSA-44 + Ed25519.
+    MlDsa44Ed25519,
+    /// ML-DSA-87 + ECDSA P-384.
+    MlDsa87P384,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,6 +29,10 @@ pub enum GenerateKind {
     Ed25519,
     /// Slow to generate.
     Rsa4096,
+    /// ML-DSA-44 + Ed25519.
+    MlDsa44Ed25519,
+    /// ML-DSA-87 + ECDSA P-384.
+    MlDsa87P384,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -44,8 +52,8 @@ pub enum KeyError {
 #[derive(Clone)]
 pub struct ParsedKey {
     pub algorithm: KeyAlgorithm,
-    /// Key size in bits (256 for Ed25519, curve size for ECDSA, modulus size for RSA).
-    pub bits: u32,
+    /// Key size in bits, if the algorithm has a single size to display.
+    pub bits: Option<u32>,
     /// OpenSSH private key PEM. For OpenSSH input this is the original text
     /// (possibly passphrase-encrypted, see `encrypted`); for every other
     /// format it is the re-encoded, unencrypted key.
@@ -284,26 +292,23 @@ fn decode_hex(s: &str) -> Result<Vec<u8>, KeyError> {
         .collect()
 }
 
-fn describe(key: &PrivateKey) -> Result<(KeyAlgorithm, u32), KeyError> {
+fn describe(key: &PrivateKey) -> Result<(KeyAlgorithm, Option<u32>), KeyError> {
     match key.algorithm() {
-        Algorithm::Ed25519 => Ok((KeyAlgorithm::Ed25519, 256)),
+        Algorithm::Ed25519 => Ok((KeyAlgorithm::Ed25519, Some(256))),
         Algorithm::Ecdsa { curve } => Ok((
             KeyAlgorithm::Ecdsa,
-            match curve {
+            Some(match curve {
                 EcdsaCurve::NistP256 => 256,
                 EcdsaCurve::NistP384 => 384,
                 EcdsaCurve::NistP521 => 521,
-            },
+            }),
         )),
         Algorithm::Rsa { .. } => {
-            let bits = key
-                .public_key()
-                .key_data()
-                .rsa()
-                .map(|rsa| rsa.key_size())
-                .unwrap_or(0);
+            let bits = key.public_key().key_data().rsa().map(|rsa| rsa.key_size());
             Ok((KeyAlgorithm::Rsa, bits))
         }
+        Algorithm::MlDsa44Ed25519 => Ok((KeyAlgorithm::MlDsa44Ed25519, None)),
+        Algorithm::MlDsa87P384 => Ok((KeyAlgorithm::MlDsa87P384, None)),
         other => Err(KeyError::UnsupportedAlgorithm(other.to_string())),
     }
 }
@@ -360,15 +365,14 @@ pub fn generate_key(
 ) -> Result<ParsedKey, KeyError> {
     let mut rng = russh::keys::key::safe_rng();
     let mut key = match kind {
-        GenerateKind::Ed25519 => PrivateKey::random(&mut rng, Algorithm::Ed25519)
-            .map_err(|e| KeyError::Invalid(e.to_string()))?,
+        GenerateKind::Ed25519 => PrivateKey::random(&mut rng, Algorithm::Ed25519),
         GenerateKind::Rsa4096 => {
-            let pair =
-                RsaKeypair::random(&mut rng, 4096).map_err(|e| KeyError::Invalid(e.to_string()))?;
-            PrivateKey::new(KeypairData::from(pair), "")
-                .map_err(|e| KeyError::Invalid(e.to_string()))?
+            RsaKeypair::random(&mut rng, 4096).and_then(|pair| PrivateKey::new(pair.into(), ""))
         }
-    };
+        GenerateKind::MlDsa44Ed25519 => PrivateKey::random(&mut rng, Algorithm::MlDsa44Ed25519),
+        GenerateKind::MlDsa87P384 => PrivateKey::random(&mut rng, Algorithm::MlDsa87P384),
+    }
+    .map_err(|e| KeyError::Invalid(e.to_string()))?;
     key.set_comment(comment);
 
     let passphrase = normalize_passphrase(passphrase);

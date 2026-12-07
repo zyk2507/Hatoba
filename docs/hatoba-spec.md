@@ -160,6 +160,7 @@ The columns the server stores are defined by the migrations in §5.3, where item
 - Reading tolerates unknown and missing fields, so different app versions can read each other's data. A field added later is optional, has a default when it is missing, and is left out while it holds that default.
 - Each item carries `updated_at`, milliseconds since the epoch, which conflict resolution compares (§6.4).
 - Something an older version must not misread gets a type of its own rather than a new variant of an existing one: Telnet hosts are `telnet_host` items, not a protocol on `host`, so a version without Telnet skips them instead of reading them as SSH hosts.
+- Items of type `key` can use `ml_dsa44_ed25519` or `ml_dsa87_p384` as their `algorithm`. Clients without hybrid key support cannot read these items. Update every client that shares a vault before syncing hybrid keys.
 - An item's envelope must stay under the Worker's 64 KB limit (§6.2). Items that can grow past it are split (AI conversation entries, §13.7) or limited where the user edits them.
 - Device-local data such as the last connection time and the window size is **not synced**. Otherwise every connection would cause a write and a potential conflict.
 
@@ -508,6 +509,7 @@ A local terminal tab runs a shell of this computer next to the SSH tabs, so loca
 
 ### 8.3 Keys
 
+- Hybrid keys use OpenSSH format. The SSH server must accept the key's algorithm, `ssh-mldsa44-ed25519` or `ssh-mldsa87-p384`.
 - Key items are never dropped by a sync conflict (§6.4).
 - Before a key is deleted, the hosts that use it are listed.
 

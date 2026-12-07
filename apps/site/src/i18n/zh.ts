@@ -75,7 +75,7 @@ export const zh: Messages = {
       { term: "端口转发", text: "本地、远程和 SOCKS 转发，可以随连接一起启动，也可以不开终端在后台运行。" },
       {
         term: "密钥",
-        text: "支持密码、Ed25519、ECDSA 和 RSA 密钥、ssh-agent 以及键盘交互式双重验证。可以导入 OpenSSH、PEM 和 PuTTY 密钥，也可以生成新密钥。",
+        text: "支持密码、SSH 密钥、ssh-agent 以及键盘交互式双重验证。可以导入 OpenSSH（含 ML-DSA 混合密钥）、PEM 或 PuTTY 密钥，也可以生成新密钥。",
       },
     ],
     alt: "卡片视图的主机页，显示每台主机的 CPU、内存和磁盘使用情况",

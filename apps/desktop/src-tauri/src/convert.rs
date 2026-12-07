@@ -260,19 +260,18 @@ fn group_view_with_local(id: &str, group: &Group, dashboard: bool) -> GroupView 
 }
 
 /// Derived from the public key so it needn't be stored.
-pub fn key_bits(key: &SshKey) -> u32 {
+fn key_bits(key: &SshKey) -> Option<u32> {
     match key.algorithm {
-        CoreAlg::Ed25519 => 256,
-        CoreAlg::Ecdsa => {
-            if key.public_key.contains("nistp521") {
-                521
-            } else if key.public_key.contains("nistp384") {
-                384
-            } else {
-                256
-            }
-        }
-        CoreAlg::Rsa => rsa_bits(&key.public_key).unwrap_or(0),
+        CoreAlg::Ed25519 => Some(256),
+        CoreAlg::Ecdsa => Some(if key.public_key.contains("nistp521") {
+            521
+        } else if key.public_key.contains("nistp384") {
+            384
+        } else {
+            256
+        }),
+        CoreAlg::Rsa => rsa_bits(&key.public_key),
+        CoreAlg::MlDsa44Ed25519 | CoreAlg::MlDsa87P384 => None,
     }
 }
 

@@ -1,7 +1,14 @@
 import type { HatobaApi } from "../api";
-import type { KeyView, ProxyView } from "../types";
+import type { GenerateAlgorithm, KeyView, ProxyView } from "../types";
 import * as D from "./data";
 import { delay, fail, type MockDeps } from "./shared";
+
+const GENERATED_KEYS: Record<GenerateAlgorithm, { bits: KeyView["bits"]; prefix: string }> = {
+  ed25519: { bits: 256, prefix: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" },
+  rsa: { bits: 4096, prefix: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQ" },
+  ml_dsa44_ed25519: { bits: null, prefix: "ssh-mldsa44-ed25519 AAAAE3NzaC1tbGRzYTQ0LWVkMjU1MTk" },
+  ml_dsa87_p384: { bits: null, prefix: "ssh-mldsa87-p384 AAAAEHNzaC1tbGRzYTg3LXAzODQ" },
+};
 
 type KeysProxiesApi = Pick<
   HatobaApi,
@@ -116,12 +123,13 @@ export function createKeysProxiesMock(ctx: MockDeps): KeysProxiesApi {
     },
     key_generate: async (input) => {
       await delay(input.algorithm === "rsa" ? 1500 : 300);
+      const { bits, prefix } = GENERATED_KEYS[input.algorithm];
       const k: KeyView = {
         id: ctx.id("k"),
         name: input.name,
         algorithm: input.algorithm,
-        bits: input.algorithm === "rsa" ? 4096 : 256,
-        public_key: `${input.algorithm === "rsa" ? "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQ" : "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI"}${Math.random().toString(36).slice(2, 30)} ${input.comment}`,
+        bits,
+        public_key: `${prefix}${Math.random().toString(36).slice(2, 30)} ${input.comment}`,
         fingerprint: `SHA256:${btoa(String(Math.random())).replace(/=/g, "").slice(0, 43)}`,
         comment: input.comment,
         has_passphrase: !!input.passphrase,

@@ -293,6 +293,8 @@ pub enum KeyAlgorithm {
     Ed25519,
     Ecdsa,
     Rsa,
+    MlDsa44Ed25519,
+    MlDsa87P384,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -300,7 +302,8 @@ pub struct KeyView {
     pub id: String,
     pub name: String,
     pub algorithm: KeyAlgorithm,
-    pub bits: u32,
+    /// Key size in bits, when there is a single size to display.
+    pub bits: Option<u32>,
     pub public_key: String,
     pub fingerprint: String,
     pub comment: String,
@@ -326,6 +329,8 @@ pub struct KeyImportInput {
 pub enum GenerateAlgorithm {
     Ed25519,
     Rsa,
+    MlDsa44Ed25519,
+    MlDsa87P384,
 }
 
 #[derive(Debug, Clone, Deserialize, Type)]

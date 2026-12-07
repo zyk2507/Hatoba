@@ -75,7 +75,7 @@ export const zhTW: Messages = {
       { term: "連接埠轉送", text: "本機、遠端和 SOCKS 轉送，可以隨連線一起啟動，也可以不開終端機在背景執行。" },
       {
         term: "金鑰",
-        text: "支援密碼、Ed25519、ECDSA 和 RSA 金鑰、ssh-agent 以及鍵盤互動式雙重驗證。可以匯入 OpenSSH、PEM 和 PuTTY 金鑰，也可以產生新金鑰。",
+        text: "支援密碼、SSH 金鑰、ssh-agent 以及鍵盤互動式雙重驗證。可以匯入 OpenSSH（含混合式 ML-DSA 金鑰）、PEM 或 PuTTY 金鑰，也可以產生新金鑰。",
       },
     ],
     alt: "卡片檢視的主機頁，顯示每台主機的 CPU、記憶體和磁碟使用情形",

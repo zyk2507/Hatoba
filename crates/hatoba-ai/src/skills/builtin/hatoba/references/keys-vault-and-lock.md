@@ -40,8 +40,8 @@ Open it from the navigation rail (**Keys**). It lists the SSH keys in the vault,
 
 Other labels: **Public Key**, **Used by**, **Last used**.
 
-- **Import** opens **Import Private Key**. Choose a file (**Choose File**) or **Paste Text**, give the key a name, and enter its passphrase if it has one (the passphrase is saved encrypted with the key). OpenSSH, PEM and PuTTY (.ppk) formats are supported; the algorithms are Ed25519, ECDSA and RSA.
-- **Generate Key** makes an Ed25519 key (recommended) or an RSA 4096 key on this device, with a comment and an optional passphrase. RSA takes a few seconds.
+- **Import** opens **Import Private Key**. Choose a file (**Choose File**) or **Paste Text**, give the key a name, and enter its passphrase if it has one (the passphrase is saved encrypted with the key). Hatoba supports Ed25519, ECDSA and RSA keys in OpenSSH, PEM and PuTTY (.ppk) formats. It also imports `ssh-mldsa44-ed25519` and `ssh-mldsa87-p384` keys in OpenSSH format, including passphrase-protected keys. The server must accept the hybrid key type for **Key** authentication.
+- **Generate Key** creates a key on this device with a comment and an optional passphrase. The **Type** menu offers **Ed25519** (default), **RSA 4096**, **ML-DSA-44 + Ed25519** and **ML-DSA-87 + P-384**. RSA takes a few seconds.
 - **Deploy to Host** picks a host, connects with that host's existing authentication, and appends the key's public key to `~/.ssh/authorized_keys` on the server. After that the host can use **Key** authentication.
 - **Delete** removes the key from the vault for good, on all synced devices. Hosts that used it fall back to **Ask Each Time**.
 - The private key cannot be viewed or exported; only the public key can be copied. It is decrypted in memory only while connecting.

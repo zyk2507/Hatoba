@@ -442,3 +442,59 @@ async fn rsa_hash(handle: &Handle<ClientHandler>, is_rsa: bool) -> Option<HashAl
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::net::Phase;
+    use std::future::pending;
+    use std::time::Duration;
+    use tokio::time::sleep;
+
+    async fn held_login(wait: Option<BannerWait>) -> Result<(), SshError> {
+        let clock = ConnectClock::new();
+        clock.set_phase(Phase::Auth);
+        let (tx, rx) = mpsc::unbounded_channel();
+        let ctx = AuthContext {
+            host: "localhost",
+            port: 22,
+            username: "alice",
+            interactive: None,
+            clock: &clock,
+            shared: &SessionShared::new(),
+            agent_sockets: &[],
+            banners: &Mutex::new(rx),
+        };
+        // The in-process russh server flushes banners with the auth response. Deliver the wait
+        // earlier here to model servers that send a banner while holding the request.
+        let request = async {
+            sleep(Duration::from_millis(100)).await;
+            if let Some(wait) = wait {
+                assert!(tx.send(wait).is_ok());
+            }
+            sleep(Duration::from_secs(2)).await;
+        };
+        clock
+            .run(Duration::from_secs(1), answer(&ctx, request))
+            .await?
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_banner_wait_pauses_the_login_timeout() {
+        held_login(Some(Box::pin(pending()))).await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_banner_without_a_wait_leaves_the_login_timeout_running() {
+        let err = held_login(None).await.unwrap_err();
+        assert_eq!(err.kind, SshErrorKind::Timeout, "{err}");
+        assert!(err.message.contains("authentication"), "{err}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn ending_a_banner_wait_cancels_the_login() {
+        let give_up = Box::pin(sleep(Duration::from_millis(200)));
+        let err = held_login(Some(give_up)).await.unwrap_err();
+        assert_eq!(err.kind, SshErrorKind::Cancelled, "{err}");
+    }
+}

@@ -1,6 +1,5 @@
-//! The server's banners (`SSH_MSG_USERAUTH_BANNER`), against an in-process server that sends one
-//! and then holds a login request, as Tailscale SSH's check mode holds the "none" login until the
-//! user signs in at the link in it.
+//! Delivery and cleanup of authentication banners (`SSH_MSG_USERAUTH_BANNER`) against an
+//! in-process SSH server.
 
 mod common;
 
@@ -25,17 +24,14 @@ const CHECK: &str = "# Tailscale SSH requires an additional check.\r\n\
                      # To authenticate, visit: https://login.tailscale.com/a/1234\r\n";
 
 #[derive(Clone, Copy)]
-enum Held {
-    None,
-    PublicKey,
+enum Login {
+    AcceptNone,
+    HoldPublicKey,
 }
 
-struct HoldingHandler {
-    held: Held,
-    hold: Duration,
-}
+struct BannerHandler(Login);
 
-impl Handler for HoldingHandler {
+impl Handler for BannerHandler {
     type Error = russh::Error;
 
     async fn authentication_banner(&mut self) -> Result<Option<String>, Self::Error> {
@@ -43,13 +39,10 @@ impl Handler for HoldingHandler {
     }
 
     async fn auth_none(&mut self, _user: &str) -> Result<Auth, Self::Error> {
-        match self.held {
-            Held::None => {
-                tokio::time::sleep(self.hold).await;
-                Ok(Auth::Accept)
-            }
-            Held::PublicKey => Ok(Auth::reject()),
-        }
+        Ok(match self.0 {
+            Login::AcceptNone => Auth::Accept,
+            Login::HoldPublicKey => Auth::reject(),
+        })
     }
 
     async fn auth_publickey_offered(
@@ -57,12 +50,11 @@ impl Handler for HoldingHandler {
         _user: &str,
         _offer: PublicKeyOffer<'_>,
     ) -> Result<Auth, Self::Error> {
-        tokio::time::sleep(self.hold).await;
-        Ok(Auth::Accept)
+        std::future::pending().await
     }
 }
 
-async fn start_holding(held: Held, hold: Duration) -> u16 {
+async fn start_server(login: Login) -> u16 {
     let key = PrivateKey::random(&mut russh::keys::key::safe_rng(), Algorithm::Ed25519).unwrap();
     let config = Arc::new(Config {
         keys: vec![key],
@@ -78,7 +70,7 @@ async fn start_holding(held: Held, hold: Duration) -> u16 {
         while let Ok((stream, _)) = listener.accept().await {
             let config = config.clone();
             tokio::spawn(async move {
-                let handler = HoldingHandler { held, hold };
+                let handler = BannerHandler(login);
                 if let Ok(running) = russh::server::run_stream(config, stream, handler).await {
                     let _ = running.await;
                 }
@@ -97,16 +89,14 @@ impl Drop for Flag {
 }
 
 struct Shows {
-    show: bool,
     give_up: Option<Duration>,
     seen: Mutex<Vec<Banner>>,
     ended: Arc<AtomicBool>,
 }
 
 impl Shows {
-    fn new(show: bool, give_up: Option<Duration>) -> Arc<Self> {
+    fn new(give_up: Option<Duration>) -> Arc<Self> {
         Arc::new(Self {
-            show,
             give_up,
             seen: Mutex::new(Vec::new()),
             ended: Arc::new(AtomicBool::new(false)),
@@ -122,9 +112,6 @@ impl KeyboardInteractive for Shows {
 
     fn banner(&self, banner: Banner) -> Option<BannerWait> {
         self.seen.lock().unwrap().push(banner);
-        if !self.show {
-            return None;
-        }
         let ended = Flag(Arc::clone(&self.ended));
         let give_up = self.give_up;
         Some(Box::pin(async move {
@@ -146,8 +133,8 @@ fn config(port: u16, shows: &Arc<Shows>, timeout: Duration) -> ConnectConfig {
 
 #[tokio::test]
 async fn the_banner_is_shown_cleaned_and_its_wait_ends_with_the_answer() {
-    let port = start_holding(Held::None, Duration::ZERO).await;
-    let shows = Shows::new(true, None);
+    let port = start_server(Login::AcceptNone).await;
+    let shows = Shows::new(None);
     let session = connect(
         config(port, &shows, Duration::from_secs(5)),
         Verifier::accepting(),
@@ -170,58 +157,10 @@ async fn the_banner_is_shown_cleaned_and_its_wait_ends_with_the_answer() {
 }
 
 #[tokio::test]
-async fn a_login_held_after_a_banner_someone_sees_does_not_time_out() {
-    let port = start_holding(Held::None, Duration::from_millis(2500)).await;
-    let shows = Shows::new(true, None);
-    let started = Instant::now();
-    let session = connect(
-        config(port, &shows, Duration::from_secs(1)),
-        Verifier::accepting(),
-    )
-    .await
-    .expect("waiting on the server after the banner is excluded");
-    assert!(started.elapsed() >= Duration::from_millis(2500));
-    session.disconnect().await;
-}
-
-#[tokio::test]
-async fn a_banner_nobody_sees_leaves_the_timeout_running() {
-    let port = start_holding(Held::None, Duration::from_secs(10)).await;
-    let shows = Shows::new(false, None);
-    let started = Instant::now();
-    let err = connect(
-        config(port, &shows, Duration::from_secs(1)),
-        Verifier::accepting(),
-    )
-    .await
-    .unwrap_err();
-    assert_eq!(err.kind, SshErrorKind::Timeout, "{err}");
-    assert!(err.message.contains("authentication"), "{err}");
-    assert!(started.elapsed() < Duration::from_secs(5));
-    assert_eq!(shows.seen.lock().unwrap().len(), 1);
-}
-
-#[tokio::test]
-async fn giving_up_on_a_banner_cancels_the_login() {
-    let port = start_holding(Held::None, Duration::from_secs(10)).await;
-    let shows = Shows::new(true, Some(Duration::from_millis(200)));
-    let started = Instant::now();
-    let err = connect(
-        config(port, &shows, Duration::from_secs(5)),
-        Verifier::accepting(),
-    )
-    .await
-    .unwrap_err();
-    assert_eq!(err.kind, SshErrorKind::Cancelled, "{err}");
-    assert!(started.elapsed() < Duration::from_secs(3));
-}
-
-#[tokio::test]
 async fn a_banner_waits_only_on_the_request_it_came_with() {
-    // The banner comes with the "none" probe, which the server rejects at once, and the server
-    // then holds the public key request: neither the pause nor giving up on the banner reaches it.
-    let port = start_holding(Held::PublicKey, Duration::from_secs(10)).await;
-    let shows = Shows::new(true, Some(Duration::from_millis(300)));
+    // The "none" probe gets a banner and is rejected. The held key offer has its own deadline.
+    let port = start_server(Login::HoldPublicKey).await;
+    let shows = Shows::new(Some(Duration::from_millis(300)));
     let mut c = config(port, &shows, Duration::from_secs(1));
     c.auth = key_auth("ed25519", None);
     let started = Instant::now();

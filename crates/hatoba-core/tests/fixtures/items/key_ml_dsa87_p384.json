@@ -1,0 +1,12 @@
+{
+  "type": "key",
+  "name": "hybrid-87",
+  "algorithm": "ml_dsa87_p384",
+  "private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\nTEST\n-----END OPENSSH PRIVATE KEY-----",
+  "passphrase": null,
+  "public_key": "ssh-mldsa87-p384 AAAATest",
+  "fingerprint": "SHA256:mldsa87fixture",
+  "comment": "",
+  "created_at": 1700000000000,
+  "updated_at": 1700000000008
+}

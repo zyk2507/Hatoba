@@ -82,7 +82,7 @@ export const en = {
       },
       {
         term: "Keys",
-        text: "Passwords, Ed25519, ECDSA, and RSA keys, ssh-agent, and keyboard-interactive 2FA. Import OpenSSH, PEM, and PuTTY keys, or generate new ones.",
+        text: "Passwords, SSH keys, ssh-agent, and keyboard-interactive 2FA. Import OpenSSH keys (including ML-DSA hybrid keys), PEM or PuTTY keys, or generate new ones.",
       },
     ],
     alt: "The hosts page as cards, with the CPU, memory, and disk usage of every host",
